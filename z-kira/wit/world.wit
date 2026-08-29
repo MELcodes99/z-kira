@@ -1,0 +1,45 @@
+/// z-kira WIT world — sanctions & PEP screening agent.
+///
+/// Imports required host capabilities:
+///   - tenant-context: tenant DID, used to build z:<tid>:<map> names at runtime
+///   - logging:        debug / info / error lines
+///   - kv-store:       reads `secrets` for the OpenSanctions API key, reads
+///                     `kira-policy` for tunable thresholds, writes screening
+///                     records to `kira-audit`
+///   - http:           OpenSanctions /match lookup. The screened name is
+///                     counterparty data supplied by the caller, not the
+///                     caller's own profile, so plain http is correct here
+///                     rather than http-with-placeholders.
+package z:kira@0.1.0;
+
+world kira {
+    import host:tenant/tenant-context@1.0.0;
+    import host:interfaces/logging@2.1.0;
+    import host:interfaces/kv-store@2.1.0;
+    import host:interfaces/http@2.1.0;
+    import host:interfaces/clock@2.1.0;
+
+    export contracts;
+}
+
+interface contracts {
+    /// Standard 3-field envelope used by all contracts callable from the node.
+    record generic-input {
+        input:        option<list<u8>>,
+        user-profile: option<list<u8>>,
+        context:      option<list<u8>>,
+    }
+
+    /// Screen a counterparty against the OpenSanctions watchlist and return a
+    /// clear / review / hit verdict under the active risk policy.
+    /// Input  (JSON): { screening_ref, name, schema?, birth_date?, country? }
+    /// Output (JSON): { screening_ref, verdict, reason, top_score, matched_id,
+    ///                  policy_version, dataset, candidates }
+    screen-entity: func(req: generic-input) -> result<list<u8>, string>;
+
+    /// Read back a stored screening record by its reference — the compliance
+    /// artifact proving a screening happened and what was decided.
+    /// Input  (JSON): { screening_ref }
+    /// Output (JSON): the stored record
+    get-screening: func(req: generic-input) -> result<list<u8>, string>;
+}
